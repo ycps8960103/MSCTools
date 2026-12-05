@@ -22,7 +22,15 @@ table{width:100%;border-collapse:collapse}td,th{padding:4px;border-bottom:1px so
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 // ★ 換成你的 Firebase 設定（建議另開新專案或新節點，與野王計時器分開）
-const FB={apiKey:"YOUR_API_KEY",authDomain:"YOUR.firebaseapp.com",databaseURL:"https://YOUR-default-rtdb.firebaseio.com",projectId:"YOUR"};
+const FB={
+  apiKey: "AIzaSyD5gWe9sjIN6dKE2yUNev8D7TupuZB5Vds",
+  authDomain: "zakum-party.firebaseapp.com",
+  databaseURL: "https://zakum-party-default-rtdb.firebaseio.com",
+  projectId: "zakum-party",
+  storageBucket: "zakum-party.firebasestorage.app",
+  messagingSenderId: "8121938071",
+  appId: "1:8121938071:web:e641257ccd569547b139d2",
+  measurementId: "G-VNN18RPKP8"};
 firebase.initializeApp(FB);
 const db=firebase.database(),R=p=>db.ref(p);
 let uid,P={},A={},S={},T=Array(30).fill(""),L={},LOG=[];
