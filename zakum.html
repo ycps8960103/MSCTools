@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>炎魔組隊系統 ver.20261126.05</title>
+<title>炎魔組隊系統 ver.20261126.06</title>
 <style>
 :root{--brown-1:#5c4327;--brown-2:#7d5c36;--gold:#f3c969;--cream:#fff8eb;--paper:#f4eee0;--line:#e4dccb;--ink:#3a3226;--green:#16a34a;--red:#e02424;--mut:#8a7d66;--shadow-s:0 1px 3px rgba(60,40,10,.10);--shadow-m:0 4px 12px rgba(60,40,10,.18)}
 *{box-sizing:border-box;font-family:"Microsoft JhengHei","Segoe UI","Noto Sans TC",sans-serif;margin:0;padding:0}
@@ -40,13 +40,26 @@ label{display:block;margin:8px 0;color:var(--mut);font-size:13px}label input,lab
 @media(max-width:800px){#app{flex-direction:column;align-items:stretch}#side{width:100%;height:auto;position:sticky;border-right:0;border-bottom:1px solid var(--line);padding:6px}
 #side h2{display:none}.navs{display:flex;gap:5px;overflow-x:auto;flex:none}.boss-item{margin:0;flex:1;justify-content:center;white-space:nowrap;padding:8px 6px}.boss-item:hover{transform:none}
 .tools-area{display:none}#main{padding:8px}.header h1{font-size:17px}}
+
+.header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:8px 14px}.header p{margin:0}
+.teams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media(max-width:1100px){.teams{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+.tcard{padding:8px;margin:0!important}.tcard h3{font-size:14px;margin-bottom:4px}.tcard h3 small{color:var(--mut);font-weight:normal;font-size:12px}
+.slot{flex-direction:column;align-items:flex-start;gap:0;min-height:44px;padding:4px 8px;margin:3px 0;font-size:13px;width:100%}
+.slot .nm{max-width:100%}.slot small{white-space:normal;font-size:12px}
+.slot.req{border-style:dashed;border-color:#c9ad7d}.slot.mine{border-color:var(--green);background:#e8f7ee}
+.bench{display:flex;flex-wrap:wrap;gap:6px}.bench .slot{margin:0;flex-direction:row;align-items:center;gap:6px;min-height:0;padding:4px 10px;width:auto}
+.mask{position:fixed;inset:0;background:rgba(40,28,10,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:10px}
+.dlg{background:var(--cream);border-radius:12px;padding:16px;width:min(95vw,460px);max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-m)}.dlg.wide{width:min(95vw,900px)}
+.edt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.edt input{width:100%;margin-top:4px}
 </style></head><body>
 <div id="app">連線中…</div>
+<div id="modal"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-// ★ 換成你的 Firebase 設定（建議另開新專案或新節點，與野王計時器分開）
+// ★ Firebase 設定
 const FB={
   apiKey: "AIzaSyD5gWe9sjIN6dKE2yUNev8D7TupuZB5Vds",
   authDomain: "zakum-party.firebaseapp.com",
@@ -58,152 +71,167 @@ const FB={
   measurementId: "G-VNN18RPKP8"};
 firebase.initializeApp(FB);
 const db=firebase.database(),R=p=>db.ref(p);
-let V={},VO=false;
-let uid,P={},A={},S={},T=Array(30).fill(""),L={},LOG=[];
-let C={minLv:50,need:"",win:20,lose:5,lead:5,noshow:15,tS:50,tA:30,tB:15};
-let isAdmin=false,isLead=false,tab="roster",sel=null,editing=false;
+let uid,P={},A={},S={},T=Array(30).fill(""),LOG=[],RD=null;
+let C={win:20,lose:5,lead:5,noshow:15,tS:50,tA:30,tB:15};
+let isAdmin=false,tab="team",sel=null,asked=false,conn=false,reg=false;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const can=()=>isAdmin||isLead;
+const isHost=()=>!!RD&&RD.host===uid;
+const can=()=>isAdmin||isHost();
+const rq=i=>(RD&&RD.req&&RD.req[i])||"";
+const lvReq=t=>(RD&&RD.lv&&+RD.lv[t])||0;
+const $app=h=>{document.getElementById("app").innerHTML=h};
+const modal=h=>{document.getElementById("modal").innerHTML=h?`<div class=mask><div class="dlg ${h.wide?"wide":""}">${h.html||h}</div></div>`:""};
 firebase.auth().signInAnonymously().then(u=>{uid=u.user.uid;start()}).catch(e=>$app("登入失敗："+e.message));
-function $app(h){document.getElementById("app").innerHTML=h}
 function start(){
- R("players").on("value",s=>{P=s.val()||{};presence();render()});
- R("votes").on("value",s=>{V=s.val()||{};render()});
- R("vote/open").on("value",s=>{VO=s.val()===true;render()});
+ R("players").on("value",s=>{P=s.val()||{};if(!P[uid]&&!asked){asked=true;openProfile(true)}presence();render()});
  R("scores").on("value",s=>{S=s.val()||{};render()});
  R("slots").on("value",s=>{const v=s.val();T=Array(30).fill("");if(v)for(let i=0;i<30;i++)T[i]=v[i]||"";render()});
+ R("raid").on("value",s=>{RD=s.val();render()});
  R("config").on("value",s=>{C={...C,...(s.val()||{})};render()});
- R("leaders").on("value",s=>{L=s.val()||{};isLead=!!L[uid];render()});
  R("log").limitToLast(15).on("value",s=>{LOG=Object.values(s.val()||{}).reverse();render()});
  R("admins/"+uid).on("value",s=>{isAdmin=s.val()===true;if(isAdmin)R("atk").on("value",x=>{A=x.val()||{};render()});render()});
  R(".info/connected").on("value",s=>{conn=!!s.val();reg=false;presence()});
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){reg=false;presence()}});
+ document.addEventListener("focusout",()=>setTimeout(render,150));
 }
-let conn=false,reg=false;
 function presence(){
  if(!conn||!P[uid]||reg)return;reg=true;
- const r=R("players/"+uid+"/online");
- r.onDisconnect().set(false).then(()=>r.set(true));
+ const r=R("players/"+uid+"/online");r.onDisconnect().set(false).then(()=>r.set(true));
+}
+function openProfile(force){
+ const m=P[uid]||{};
+ modal(`<h3>${force?"登錄角色":"我的資料"}</h3>
+ <label>角色名稱<input id=f_name value="${esc(m.name)}"></label>
+ <label>Discord ID<input id=f_dc value="${esc(m.discord)}" placeholder="例：使用者名稱"></label>
+ <label>職業<input id=f_job value="${esc(m.job)}" placeholder="例：祭司、弓箭手、盜賊"></label>
+ <label>等級<input id=f_lv type=number value="${m.level||""}"></label>
+ <label>表攻（僅總隊長可見；不修改請留空）<input id=f_atk type=number></label>
+ <label>備註<input id=f_note value="${esc(m.note)}"></label>
+ <div class=row><button onclick="saveProfile()">儲存並上線</button>${force?"":'<button class=g onclick="modal()">取消</button>'}</div>
+ <small class=off>UID：${uid}</small>`);
 }
 function saveProfile(){
  const g=id=>document.getElementById(id).value.trim();
  const p={name:g("f_name"),discord:g("f_dc"),job:g("f_job"),level:+g("f_lv")||0,note:g("f_note"),online:true};
  if(!p.name||!p.job||!p.level)return alert("請填寫角色名、職業、等級");
- R("players/"+uid).update(p);R("atk/"+uid).set(+g("f_atk")||0);
- editing=false;reg=false;presence();
-}
-function profileForm(){
- const m=P[uid]||{};
- return `<div class=card><h3>登錄角色</h3>
- <label>角色名稱<input id=f_name value="${esc(m.name)}"></label>
- <label>Discord ID<input id=f_dc value="${esc(m.discord)}" placeholder="例：user#1234 或 使用者名稱"></label>
- <label>職業<input id=f_job value="${esc(m.job)}" placeholder="例：祭司、弓箭手、盜賊"></label>
- <label>等級<input id=f_lv type=number value="${m.level||""}"></label>
- <label>表攻（僅總隊長可見）<input id=f_atk type=number value=""></label>
- <label>備註（可自行增加，如：可帶隊、可補位）<input id=f_note value="${esc(m.note)}"></label>
- <button onclick="saveProfile()">儲存並上線</button></div>`;
+ R("players/"+uid).update(p);
+ if(g("f_atk")!=="")R("atk/"+uid).set(+g("f_atk")||0);
+ reg=false;modal();setTimeout(presence,300);
 }
 function render(){
- if(!uid)return;
- if(!P[uid]||editing)return $app("<div id=main style='max-width:520px;margin:auto'>"+profileForm()+`<div class=card>UID：${uid}<br><small class=off>請總隊長將此 UID 設為 admins 才能取得管理權限</small></div></div>`);
- const tabs=[["roster","名單"],["team","編組"],["score","積分"],["vote","投票"]];
- if(isAdmin)tabs.push(["cfg","設定"]);
- const on=Object.values(P).filter(p=>p.online).length;
- const ttl={roster:"參戰名單",team:"炎魔 5 隊編組",score:"積分與拾取",vote:"隊長投票",cfg:"管理設定"};
- const inSlot=T.filter(Boolean).length;
+ if(!uid||!P[uid])return;
+ const ae=document.activeElement;if(ae&&ae.tagName==="INPUT"&&document.getElementById("app").contains(ae))return;
+ const tabs=[["team","編組"],["roster","名單"],["score","積分"]];if(isAdmin)tabs.push(["cfg","設定"]);
+ const on=Object.values(P).filter(p=>p.online).length,n=T.filter(Boolean).length;
+ const ttl={team:"炎魔 5 隊編組",roster:"參戰名單",score:"積分與拾取",cfg:"管理設定"};
  $app(`<div id=side><h2>炎魔組隊</h2><div class=navs>${tabs.map(t=>`<div class="boss-item ${tab==t[0]?"active":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</div>`).join("")}</div>
- <div class=tools-area><button class=g onclick="editing=true;render()">我的資料</button><button class=btn-online>線上 ${on} 人</button></div></div>
- <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span><span class=version-badge>ver.20261126.05</span></h1>
- <p>線上 ${on} 人　已編組 ${inSlot}/30${VO?"　投票進行中":""}</p></div>`+
- ({roster:vRoster,team:vTeam,score:vScore,vote:vVote,cfg:vCfg}[tab])()+"</div>");
+ <div class=tools-area><button class=g onclick="openProfile()">我的資料</button><button class=btn-online>線上 ${on} 人</button></div></div>
+ <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isHost()?"開團者":"隊員"}</span><span class=version-badge>ver.20261126.06</span></h1>
+ <p>${RD?"開團者："+esc(RD.hostName)+"　":"尚未開團　"}線上 ${on} 人　已編組 ${n}/30</p></div>`+
+ ({team:vTeam,roster:vRoster,score:vScore,cfg:vCfg}[tab])()+"</div>");
 }
 function vRoster(){
  const rows=Object.entries(P).sort((a,b)=>(b[1].online?1:0)-(a[1].online?1:0)||b[1].level-a[1].level).map(([u,p])=>
- `<tr><td><span class="dot ${p.online?"on":""}"></span>${esc(p.name)}${L[u]?' <span class=lead>★</span>':""}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td>
- ${isAdmin?`<td>${A[u]??"-"}</td><td><button class="g sm" onclick="R('leaders/${u}').set(${L[u]?"null":"true"})">${L[u]?"撤隊長":"設隊長"}</button> <button class="g sm" onclick="noshow('${u}')">缺席</button></td>`:""}</tr>`).join("");
- return `<div class="card sc"><table><tr><th>角色</th><th>職業</th><th>Lv</th>${isAdmin?"<th>表攻</th><th>管理</th>":""}</tr>${rows}</table></div>`;
+ `<tr><td><span class="dot ${p.online?"on":""}"></span>${RD&&RD.host===u?"🚩 ":""}${esc(p.name)}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td><td class=off>${esc(p.note)}</td>
+ ${isAdmin?`<td>${A[u]??"-"}</td>`:""}${can()?`<td><button class="g sm" onclick="noshow('${u}')">缺席</button></td>`:""}</tr>`).join("");
+ return `<div class="card sc"><table><tr><th>角色</th><th>職業</th><th>Lv</th><th>備註</th>${isAdmin?"<th>表攻</th>":""}${can()?"<th></th>":""}</tr>${rows}</table></div>`;
 }
 function slotHtml(i){
- const u=T[i],p=P[u];
- return `<div class="slot ${sel===i?"sel":""}" onclick="pick(${i})">${p?`<span class=nm><span class="dot ${p.online?"on":""}"></span>${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small>`:'<small class=off>（空位）</small>'}</div>`;
+ const u=T[i],p=P[u],r=rq(i);
+ const inner=p?`<div class=nm><span class="dot ${p.online?"on":""}"></span>${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)}</div><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small>`
+  :`<div class="nm off">空位</div><small>${r?"限 "+esc(r):"不限職業"}</small>`;
+ return `<div class="slot ${sel===i?"sel":""} ${u===uid?"mine":""} ${!u&&r?"req":""}" onclick="slotClick(${i})">${inner}</div>`;
 }
 function vTeam(){
- let h=`<div class=row>${isAdmin?`<button onclick="autoMatch()">自動搓合</button><button class=g onclick="if(confirm('清空編組？')){R('slots').set(Array(30).fill(''))}">清空</button>`:""}<small class=off>${can()?"點一格再點另一格即可互換／放入":"僅隊長可調整"}</small></div><div class=teams>`;
+ let h=`<div class=row>`;
+ if(!RD)h+=`<button onclick="openRaid()">🚩 我要開團</button><small class=off>尚未開團，第一位按下的人成為開團者，其他人上線後自由加入</small>`;
+ else{h+=`<span class="chip ok">開團中</span>`;
+  if(can())h+=`<button class=g onclick="reqEditor()">各隊需求設定</button><button onclick="autoFill()">自動補位</button><button class=g onclick="clearSlots()">清空編組</button><button class=g onclick="closeRaid()">結束開團</button><small class=off>點兩格可互換／放入候補</small>`;
+  else h+=`<small class=off>點符合條件的空位加入，點自己的位置可退出</small>`}
+ h+=`</div><div class=teams>`;
  for(let t=0;t<5;t++){
-  const sum=T.slice(t*6,t*6+6).reduce((s,u)=>s+(A[u]||0),0);
-  h+=`<div class=card><h3>第 ${t+1} 隊 ${isAdmin?`<small class=off>表攻合計 ${sum}</small>`:""}</h3>`+[0,1,2,3,4,5].map(k=>slotHtml(t*6+k)).join("")+"</div>";
+  const lv=lvReq(t),sum=T.slice(t*6,t*6+6).reduce((a,u)=>a+(A[u]||0),0);
+  h+=`<div class="card tcard"><h3>第 ${t+1} 隊 <small>${lv?"Lv≥"+lv:""}${isAdmin?" ⚔"+sum:""}</small></h3>`+[0,1,2,3,4,5].map(k=>slotHtml(t*6+k)).join("")+"</div>";
  }
  const bench=Object.entries(P).filter(([u,p])=>p.online&&!T.includes(u));
- h+=`</div><div class=card><h3>候補（在線未編組）</h3><div class=bench>`+(bench.map(([u,p])=>`<div class="slot ${sel===("b"+u)?"sel":""}" onclick="pick('b${u}')"><span class=nm>${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small></div>`).join("")||"<small class=off>無</small>")+"</div></div>";
+ h+=`</div><div class="card"><h3>候補（在線未編組）</h3><div class=bench>`+(bench.map(([u,p])=>`<div class="slot ${sel==="b"+u?"sel":""}" onclick="can()&&pick('b${u}')"><span class=nm>${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small></div>`).join("")||"<small class=off>無</small>")+"</div></div>";
  return h;
+}
+function slotClick(i){can()?pick(i):join(i)}
+function reason(i,p){const t=Math.floor(i/6),r=rq(i),lv=lvReq(t);
+ if(r&&p.job!==r)return `此位置限「${r}」`;
+ if(p.level<lv)return `第${t+1}隊需 Lv${lv} 以上`;return ""}
+function join(i){
+ if(!RD)return alert("尚未開團");
+ if(T[i]){if(T[i]===uid)R("slots/"+i).set(null);return}
+ const why=reason(i,P[uid]);if(why)return alert("無法加入："+why);
+ const old=T.indexOf(uid);
+ R("slots/"+i).transaction(v=>v?undefined:uid,(e,ok)=>{if(e)alert("加入失敗："+e.message);else if(!ok)alert("此位置已被佔用");else if(old>=0&&old!==i)R("slots/"+old).set(null)});
 }
 function pick(i){
  if(!can())return;
- if(sel===null||sel===i){sel=(sel===i)?null:i;return render()}
- const get=x=>typeof x==="number"?T[x]:x.slice(1);
- const a=get(sel),b=typeof i==="number"?T[i]:i.slice(1);
- if(typeof i==="number")T[i]=a;if(typeof sel==="number")T[sel]=typeof i==="number"?b:"";
- if(typeof i!=="number"&&typeof sel==="number")T[sel]="";
- sel=null;R("slots").set(T);
+ if(sel===null||sel===i){sel=sel===i?null:i;return render()}
+ const S_=x=>typeof x==="number",val=x=>x.slice(1);
+ if(S_(sel)&&S_(i)){[T[sel],T[i]]=[T[i],T[sel]]}
+ else if(S_(sel))T[sel]=val(i);
+ else if(S_(i))T[i]=val(sel);
+ else{sel=i;return render()}
+ sel=null;saveSlots();
 }
-function parseNeed(){return (C.need||"").split(/[,，]/).map(s=>s.trim().split(/[:：]/)).filter(x=>x[0]).map(x=>({job:x[0].trim(),n:+x[1]||1}))}
-function autoMatch(){
- let pool=Object.entries(P).filter(([u,p])=>p.online&&p.level>=(+C.minLv||0)).map(([u,p])=>({u,job:p.job,atk:A[u]||0})).sort((a,b)=>b.atk-a.atk);
- const out=Array(30).fill(""),cnt=[0,0,0,0,0],sum=[0,0,0,0,0];
- const put=(t,x)=>{out[t*6+cnt[t]++]=x.u;sum[t]+=x.atk};
- // 1) 先滿足各隊必要職業
- parseNeed().forEach(({job,n})=>{for(let t=0;t<5;t++)for(let k=0;k<n;k++){const i=pool.findIndex(x=>x.job===job);if(i>=0&&cnt[t]<6)put(t,pool.splice(i,1)[0])}});
- // 2) 其餘依表攻由高到低，放進「目前表攻合計最低且有空位」的隊伍
- pool.forEach(x=>{let b=-1;for(let t=0;t<5;t++)if(cnt[t]<6&&(b<0||sum[t]<sum[b]))b=t;if(b>=0)put(b,x)});
- T=out;R("slots").set(T);
+const saveSlots=()=>R("slots").set(T.map(x=>x||null));
+function openRaid(){
+ R("raid").transaction(v=>v||{host:uid,hostName:P[uid].name,open:true,req:Array(30).fill(""),lv:Array(5).fill(0)},(e,ok)=>{if(e)alert("開團失敗："+e.message);else if(!ok)alert("已經有人開團了")});
+}
+function closeRaid(){if(confirm("結束開團？編組會一併清空"))R("slots").remove().then(()=>R("raid").remove())}
+function clearSlots(){if(confirm("清空編組？"))R("slots").remove()}
+function reqEditor(){
+ const jobs=[...new Set(Object.values(P).map(p=>p.job).filter(Boolean))];
+ let h=`<h3>各隊需求設定</h3><datalist id=jl>${jobs.map(j=>`<option value="${esc(j)}">`).join("")}</datalist><small class=off>每格填職業（空白＝不限）、各隊最低等級（0＝不限）。不符合的人無法自行加入。</small><div class=edt>`;
+ for(let t=0;t<5;t++){h+=`<div><b>第 ${t+1} 隊</b><input id=lv${t} type=number placeholder="最低等級" value="${lvReq(t)||""}">`;
+  for(let k=0;k<6;k++){const i=t*6+k;h+=`<input list=jl id=rq${i} value="${esc(rq(i))}" placeholder="${k==0?"隊長位 不限":"不限"}">`}
+  h+="</div>"}
+ h+=`</div><div class=row><button onclick="saveReq()">儲存</button><button class=g onclick="modal()">取消</button></div>`;
+ modal({html:h,wide:true});
+}
+function saveReq(){
+ const req=[],lv=[];
+ for(let i=0;i<30;i++)req.push(document.getElementById("rq"+i).value.trim());
+ for(let t=0;t<5;t++)lv.push(+document.getElementById("lv"+t).value||0);
+ R("raid").update({req,lv});modal();
+}
+function autoFill(){
+ const w=u=>isAdmin?(A[u]||0):P[u].level,out=T.slice();
+ const pool=Object.entries(P).filter(([u,p])=>p.online&&!T.includes(u)).map(x=>x[0]).sort((a,b)=>w(b)-w(a));
+ const sum=t=>out.slice(t*6,t*6+6).reduce((a,u)=>a+(u?w(u):0),0);
+ for(let k=0;k<6;k++)for(let x=0;x<5;x++){const t=k%2?4-x:x,i=t*6+k;
+  if(out[i]||!rq(i))continue;const j=pool.findIndex(u=>!reason(i,P[u]));if(j>=0)out[i]=pool.splice(j,1)[0]}
+ pool.forEach(u=>{let bi=-1,bs=1e9;for(let i=0;i<30;i++){if(out[i]||reason(i,P[u]))continue;const v=sum(Math.floor(i/6));if(v<bs){bs=v;bi=i}}if(bi>=0)out[bi]=u});
+ T=out;saveSlots();
 }
 function vScore(){
  const rank=Object.entries(P).map(([u,p])=>[u,p,S[u]||0]).sort((a,b)=>b[2]-a[2]);
  let h="";
- if(isAdmin){
+ if(can()){
   h+=`<div class=card><h3>結算（登錄戰果）</h3><div class=row>`+[0,1,2,3,4].map(t=>`第${t+1}隊 <button onclick="result(${t},1)">勝</button><button class=g onclick="result(${t},0)">敗</button>`).join(" ")+`</div>
   <small class=off>勝 +${C.win}、敗 +${C.lose}、隊長 +${C.lead}</small></div>
   <div class=card><h3>拾取分配</h3><div class=row><select id=tier><option value=S>S 級（${C.tS}分）</option><option value=A>A 級（${C.tA}分）</option><option value=B>B 級（${C.tB}分）</option></select></div>
-  <small class=off>依積分高到低；同分以較早取得積分者優先。點「拾取」扣除該級分數</small></div>`;
+  <small class=off>依積分高到低，點「拾取」扣除該級分數</small></div>`;
  }
- h+=`<div class="card sc"><h3>積分排行</h3><table>`+rank.map(([u,p,s],i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${s}</td>${isAdmin?`<td><button class="g sm" onclick="loot('${u}')">拾取</button></td>`:""}</tr>`).join("")+`</table></div>`;
+ h+=`<div class="card sc"><h3>積分排行</h3><table>`+rank.map(([u,p,s],i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${s}</td>${can()?`<td><button class="g sm" onclick="loot('${u}')">拾取</button></td>`:""}</tr>`).join("")+`</table></div>`;
  h+=`<div class=card><h3>近期紀錄</h3>${LOG.map(l=>`<div><small class=off>${esc(l)}</small></div>`).join("")||"<small class=off>無</small>"}</div>`;
  return h;
 }
 function add(u,n,why){R("scores/"+u).transaction(v=>Math.max(0,(v||0)+n));R("log").push(`${P[u]?.name||u} ${n>0?"+":""}${n} ${why}`)}
 function result(t,w){
- const m=T.slice(t*6,t*6+6).filter(Boolean);if(!m.length)return alert("此隊沒有成員");
- if(!confirm(`第${t+1}隊 ${w?"勝利":"失敗"}，為 ${m.length} 人加分？`))return;
- m.forEach((u,i)=>add(u,(w?+C.win:+C.lose)+(i==0?+C.lead:0),`第${t+1}隊${w?"勝":"敗"}`));
+ const m=T.slice(t*6,t*6+6);if(!m.some(Boolean))return alert("此隊沒有成員");
+ if(!confirm(`第${t+1}隊 ${w?"勝利":"失敗"}，為隊員加分？`))return;
+ m.forEach((u,i)=>{if(u)add(u,(w?+C.win:+C.lose)+(i==0?+C.lead:0),`第${t+1}隊${w?"勝":"敗"}`)});
 }
 function noshow(u){if(confirm("記錄缺席並扣分？"))add(u,-(+C.noshow),"缺席")}
 function loot(u){const t=document.getElementById("tier").value,c=+C["t"+t];if(confirm(`${P[u].name} 拾取 ${t} 級（-${c}）？`))add(u,-c,`拾取${t}級`)}
-function tally(){const c={};Object.entries(V).forEach(([v,m])=>{if(!P[v])return;Object.keys(m||{}).forEach(k=>{if(P[k])c[k]=(c[k]||0)+1})});return c}
-function toggleVote(c){
- if(!VO)return;const m={...(V[uid]||{})};
- if(m[c])delete m[c];else{if(Object.keys(m).length>=5)return alert("最多投 5 票");m[c]=true}
- R("votes/"+uid).set(Object.keys(m).length?m:null);
-}
-function vVote(){
- const c=tally(),mine=V[uid]||{},n=Object.keys(mine).length,voters=Object.keys(V).filter(v=>P[v]).length;
- const rows=Object.entries(P).sort((a,b)=>(c[b[0]]||0)-(c[a[0]]||0)||b[1].level-a[1].level).map(([u,p])=>
- `<div class="slot ${mine[u]?"sel":""}" onclick="toggleVote('${u}')"><span class=nm>${mine[u]?"✔ ":""}${L[u]?'<span class=lead>★</span> ':""}${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}　${c[u]||0} 票</small></div>`).join("");
- return `<div class=card><h3>隊長投票 <span class="chip ${VO?"ok":""}">${VO?"投票中":"未開放"}</span></h3>
- <small class=off>每人最多投 5 票（不能重複投同一人），得票最高的 5 位成為隊長。已投 ${n}/5，共 ${voters} 人參與。</small>
- ${isAdmin?`<div class=row>${VO?`<button class=g onclick="R('vote/open').set(false)">結束投票</button>`:`<button onclick="R('vote/open').set(true)">開始投票</button>`}<button onclick="finalize()">結算：前5名設為隊長</button><button class=g onclick="if(confirm('清除所有票？'))R('votes').remove()">清票</button></div>`:""}</div>
- <div class=card>${rows||"<small class=off>尚無人登錄</small>"}</div>`;
-}
-function finalize(){
- const c=tally(),top=Object.keys(c).sort((a,b)=>c[b]-c[a]||P[b].level-P[a].level).slice(0,5);
- if(!top.length)return alert("還沒有票");
- if(!confirm("以下 5 位將成為隊長（會取代目前所有隊長）：\n"+top.map(u=>P[u].name+" "+c[u]+"票").join("\n")))return;
- const o={};top.forEach(u=>o[u]=true);R("leaders").set(o);R("vote/open").set(false);
-}
 function vCfg(){
  const f=(k,l)=>`<label>${l}<input id=c_${k} value="${esc(C[k])}"></label>`;
- return `<div class=card><h3>搓合條件</h3>${f("minLv","最低等級")}${f("need","每隊必要職業（例：祭司:1,弓箭手:2）")}</div>
- <div class=card><h3>積分規則</h3>${f("win","勝利每人")}${f("lose","失敗每人")}${f("lead","隊長加成")}${f("noshow","缺席扣分")}${f("tS","S級拾取扣分")}${f("tA","A級拾取扣分")}${f("tB","B級拾取扣分")}</div>
- <button onclick="saveCfg()">儲存設定</button>`;
+ return `<div class=card><h3>積分規則</h3>${f("win","勝利每人")}${f("lose","失敗每人")}${f("lead","隊長加成")}${f("noshow","缺席扣分")}${f("tS","S級拾取扣分")}${f("tA","A級拾取扣分")}${f("tB","B級拾取扣分")}</div><button onclick="saveCfg()">儲存設定</button>`;
 }
-function saveCfg(){const o={};["minLv","need","win","lose","lead","noshow","tS","tA","tB"].forEach(k=>{const v=document.getElementById("c_"+k).value;o[k]=k=="need"?v:+v});R("config").set(o);alert("已儲存")}
+function saveCfg(){const o={};["win","lose","lead","noshow","tS","tA","tB"].forEach(k=>{o[k]=+document.getElementById("c_"+k).value});R("config").set(o);alert("已儲存")}
 </script></body></html>
