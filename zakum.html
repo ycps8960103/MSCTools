@@ -1,26 +1,44 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>炎魔組隊系統 ver.20261126.02</title>
+<title>炎魔組隊系統 ver.20261126.04</title>
 <style>
-:root{--bg:#0f1115;--card:#1a1e27;--card2:#12151c;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f5a623;--ok:#3ecf8e;--bad:#ef5b5b;--bd:#2a3040}
-*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Noto Sans TC",sans-serif;padding:0 10px 40px;max-width:1100px}
-.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--bd);margin-bottom:8px}
-.hd{display:flex;align-items:center;gap:6px;margin-bottom:8px}.hd b{font-size:17px;flex:1}
-.chip{padding:2px 9px;border-radius:99px;background:var(--card);font-size:12px;color:var(--mut);white-space:nowrap}.chip.ok{color:var(--ok)}.chip.ac{color:var(--ac)}
-.tabs{display:flex;gap:4px}.tabs button{flex:1;padding:8px 2px;background:var(--card);color:var(--mut);font-size:13px}.tabs button.on{background:var(--ac);color:#111}
-.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;border:1px solid var(--bd)}
-h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
-input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #3a4052;background:var(--card2);color:var(--tx)}
-button{background:var(--ac);color:#111;border:0;cursor:pointer;font-weight:600}button.g{background:#2d3345;color:var(--tx)}button.sm{padding:3px 8px;font-size:12px}
-.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.teams .card{margin:0}
-.slot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;margin:4px 0;border-radius:8px;background:var(--card2);border:1px solid transparent;min-height:38px;font-size:14px;cursor:pointer}
-.slot.sel{border-color:var(--ac);background:#2a2415}.slot small{color:var(--mut);white-space:nowrap}.slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lead{color:var(--ac)}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.on{color:var(--ok)}.off{color:var(--mut)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#444;margin-right:6px}.dot.on{background:var(--ok)}
-.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid var(--bd);text-align:left;font-size:13px;white-space:nowrap}th{color:var(--mut);font-weight:500}
+:root{--brown-1:#5c4327;--brown-2:#7d5c36;--gold:#f3c969;--cream:#fff8eb;--paper:#f4eee0;--line:#e4dccb;--ink:#3a3226;--green:#16a34a;--red:#e02424;--mut:#8a7d66;--shadow-s:0 1px 3px rgba(60,40,10,.10);--shadow-m:0 4px 12px rgba(60,40,10,.18)}
+*{box-sizing:border-box;font-family:"Microsoft JhengHei","Segoe UI","Noto Sans TC",sans-serif;margin:0;padding:0}
+body{display:flex;min-height:100vh;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5}
+button{transition:transform .08s,filter .15s;border:0;cursor:pointer;color:#fff;font-weight:bold;border-radius:7px;padding:7px 12px;background:linear-gradient(135deg,var(--brown-1),var(--brown-2));box-shadow:0 1px 2px rgba(0,0,0,.22);font-size:13px}
+button:hover{filter:brightness(1.1)}button:active{transform:scale(.97)}
+button.g{background:linear-gradient(#6b86a0,#4f6a85)}button.sm{padding:3px 8px;font-size:12px}
+input,select{padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px}
+#side{width:15rem;flex:0 0 auto;position:sticky;top:0;height:100vh;background:linear-gradient(180deg,var(--cream),#f8f0de);border-right:1px solid var(--line);box-shadow:2px 0 8px rgba(60,40,10,.06);padding:10px 8px;display:flex;flex-direction:column;z-index:10}
+#side h2{font-size:15px;margin-bottom:10px;text-align:center;color:#fff;letter-spacing:1px;padding:8px 0;border-radius:8px;background:linear-gradient(135deg,var(--brown-1),var(--brown-2));box-shadow:var(--shadow-s)}
+.navs{flex:1;overflow-y:auto}
+.boss-item{padding:9px 12px;background:#fff;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-s);cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:transform .12s,background .15s}
+.boss-item:hover{background:#f6ecd7;border-color:#c9ad7d;transform:translateX(2px)}
+.boss-item.active{background:linear-gradient(135deg,var(--brown-1),var(--brown-2));color:#fff;border-color:var(--brown-1);font-weight:bold;transform:none;box-shadow:0 2px 8px rgba(92,67,39,.4)}
+.tools-area{border-top:1px solid var(--line);padding-top:9px;margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn-online{background:linear-gradient(#3dc176,#22a05a)!important}
+#main{flex:1;min-width:0;padding:12px 16px}
+.header{background:linear-gradient(135deg,var(--brown-1),var(--brown-2));color:#fff;padding:10px 18px;border-radius:12px;margin-bottom:10px;box-shadow:0 3px 10px rgba(92,67,39,.28)}
+.header h1{font-size:20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:.5px}.header p{font-size:13px;color:#e8dcc4;margin-top:3px}
+.room-badge{background:var(--gold);color:#4a3519;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:bold}
+.version-badge{background:rgba(255,255,255,.18);color:#fff;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:bold}
+.chip{padding:2px 9px;border-radius:12px;background:#f6ecd7;font-size:12px;color:var(--mut);white-space:nowrap;font-weight:bold}.chip.ok{background:var(--green);color:#fff}
+.card{background:#fff;border-radius:10px;padding:12px;margin:10px 0;border:1px solid var(--line);box-shadow:var(--shadow-s)}
+h3{margin:0 0 8px;font-size:15px;color:var(--brown-1);display:flex;justify-content:space-between;align-items:center}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.teams .card{margin:0}
+.slot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;margin:4px 0;border-radius:8px;background:var(--cream);border:1px solid var(--line);min-height:38px;cursor:pointer}
+.slot:hover{background:#f6ecd7}.slot.sel{border-color:var(--brown-2);background:#fbe9bd;box-shadow:0 0 0 2px var(--gold)}
+.slot small{color:var(--mut);white-space:nowrap}.slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lead{color:#d35400;font-weight:bold}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.on{color:var(--green)}.off{color:var(--mut)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#c9bfa8;margin-right:6px}.dot.on{background:var(--green)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap}th{color:var(--mut);font-weight:600}
 label{display:block;margin:8px 0;color:var(--mut);font-size:13px}label input,label select{width:100%;margin-top:3px}
 .bench{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px}
+::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:#cbbf9f;border-radius:3px}
+@media(max-width:800px){body{flex-direction:column}#side{width:100%;height:auto;position:sticky;border-right:0;border-bottom:1px solid var(--line);padding:6px}
+#side h2{display:none}.navs{display:flex;gap:5px;overflow-x:auto;flex:none}.boss-item{margin:0;flex:1;justify-content:center;white-space:nowrap;padding:8px 6px}.boss-item:hover{transform:none}
+.tools-area{display:none}#main{padding:8px}.header h1{font-size:17px}}
 </style></head><body>
 <div id="app">連線中…</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -39,6 +57,7 @@ const FB={
   measurementId: "G-VNN18RPKP8"};
 firebase.initializeApp(FB);
 const db=firebase.database(),R=p=>db.ref(p);
+let V={},VO=false;
 let uid,P={},A={},S={},T=Array(30).fill(""),L={},LOG=[];
 let C={minLv:50,need:"",win:20,lose:5,lead:5,noshow:15,tS:50,tA:30,tB:15};
 let isAdmin=false,isLead=false,tab="roster",sel=null,editing=false;
@@ -48,6 +67,8 @@ firebase.auth().signInAnonymously().then(u=>{uid=u.user.uid;start()}).catch(e=>$
 function $app(h){document.getElementById("app").innerHTML=h}
 function start(){
  R("players").on("value",s=>{P=s.val()||{};presence();render()});
+ R("votes").on("value",s=>{V=s.val()||{};render()});
+ R("vote/open").on("value",s=>{VO=s.val()===true;render()});
  R("scores").on("value",s=>{S=s.val()||{};render()});
  R("slots").on("value",s=>{const v=s.val();T=Array(30).fill("");if(v)for(let i=0;i<30;i++)T[i]=v[i]||"";render()});
  R("config").on("value",s=>{C={...C,...(s.val()||{})};render()});
@@ -83,14 +104,17 @@ function profileForm(){
 }
 function render(){
  if(!uid)return;
- if(!P[uid]||editing)return $app(profileForm()+`<div class=card>UID：${uid}<br><small class=off>請總隊長將此 UID 設為 admins 才能取得管理權限</small></div>`);
- const tabs=[["roster","名單"],["team","編組"],["score","積分／拾取"]];
+ if(!P[uid]||editing)return $app("<div id=main style='max-width:520px;margin:auto'>"+profileForm()+`<div class=card>UID：${uid}<br><small class=off>請總隊長將此 UID 設為 admins 才能取得管理權限</small></div></div>`);
+ const tabs=[["roster","名單"],["team","編組"],["score","積分"],["vote","投票"]];
  if(isAdmin)tabs.push(["cfg","設定"]);
  const on=Object.values(P).filter(p=>p.online).length;
- $app(`<div class=top><div class=hd><b>炎魔組隊</b><span class="chip ok">● 在線 ${on}</span><span class="chip ac">${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span>
- <button class="g sm" onclick="editing=true;render()">我的資料</button></div>
- <div class=tabs>${tabs.map(t=>`<button class="${tab==t[0]?"on":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</button>`).join("")}</div></div>`+
- ({roster:vRoster,team:vTeam,score:vScore,cfg:vCfg}[tab])());
+ const ttl={roster:"參戰名單",team:"炎魔 5 隊編組",score:"積分與拾取",vote:"隊長投票",cfg:"管理設定"};
+ const inSlot=T.filter(Boolean).length;
+ $app(`<div id=side><h2>炎魔組隊</h2><div class=navs>${tabs.map(t=>`<div class="boss-item ${tab==t[0]?"active":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</div>`).join("")}</div>
+ <div class=tools-area><button class=g onclick="editing=true;render()">我的資料</button><button class=btn-online>線上 ${on} 人</button></div></div>
+ <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span><span class=version-badge>ver.20261126.04</span></h1>
+ <p>線上 ${on} 人　已編組 ${inSlot}/30${VO?"　投票進行中":""}</p></div>`+
+ ({roster:vRoster,team:vTeam,score:vScore,vote:vVote,cfg:vCfg}[tab])()+"</div>");
 }
 function vRoster(){
  const rows=Object.entries(P).sort((a,b)=>(b[1].online?1:0)-(a[1].online?1:0)||b[1].level-a[1].level).map(([u,p])=>
@@ -153,6 +177,27 @@ function result(t,w){
 }
 function noshow(u){if(confirm("記錄缺席並扣分？"))add(u,-(+C.noshow),"缺席")}
 function loot(u){const t=document.getElementById("tier").value,c=+C["t"+t];if(confirm(`${P[u].name} 拾取 ${t} 級（-${c}）？`))add(u,-c,`拾取${t}級`)}
+function tally(){const c={};Object.entries(V).forEach(([v,m])=>{if(!P[v])return;Object.keys(m||{}).forEach(k=>{if(P[k])c[k]=(c[k]||0)+1})});return c}
+function toggleVote(c){
+ if(!VO)return;const m={...(V[uid]||{})};
+ if(m[c])delete m[c];else{if(Object.keys(m).length>=5)return alert("最多投 5 票");m[c]=true}
+ R("votes/"+uid).set(Object.keys(m).length?m:null);
+}
+function vVote(){
+ const c=tally(),mine=V[uid]||{},n=Object.keys(mine).length,voters=Object.keys(V).filter(v=>P[v]).length;
+ const rows=Object.entries(P).sort((a,b)=>(c[b[0]]||0)-(c[a[0]]||0)||b[1].level-a[1].level).map(([u,p])=>
+ `<div class="slot ${mine[u]?"sel":""}" onclick="toggleVote('${u}')"><span class=nm>${mine[u]?"✔ ":""}${L[u]?'<span class=lead>★</span> ':""}${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}　${c[u]||0} 票</small></div>`).join("");
+ return `<div class=card><h3>隊長投票 <span class="chip ${VO?"ok":""}">${VO?"投票中":"未開放"}</span></h3>
+ <small class=off>每人最多投 5 票（不能重複投同一人），得票最高的 5 位成為隊長。已投 ${n}/5，共 ${voters} 人參與。</small>
+ ${isAdmin?`<div class=row>${VO?`<button class=g onclick="R('vote/open').set(false)">結束投票</button>`:`<button onclick="R('vote/open').set(true)">開始投票</button>`}<button onclick="finalize()">結算：前5名設為隊長</button><button class=g onclick="if(confirm('清除所有票？'))R('votes').remove()">清票</button></div>`:""}</div>
+ <div class=card>${rows||"<small class=off>尚無人登錄</small>"}</div>`;
+}
+function finalize(){
+ const c=tally(),top=Object.keys(c).sort((a,b)=>c[b]-c[a]||P[b].level-P[a].level).slice(0,5);
+ if(!top.length)return alert("還沒有票");
+ if(!confirm("以下 5 位將成為隊長（會取代目前所有隊長）：\n"+top.map(u=>P[u].name+" "+c[u]+"票").join("\n")))return;
+ const o={};top.forEach(u=>o[u]=true);R("leaders").set(o);R("vote/open").set(false);
+}
 function vCfg(){
  const f=(k,l)=>`<label>${l}<input id=c_${k} value="${esc(C[k])}"></label>`;
  return `<div class=card><h3>搓合條件</h3>${f("minLv","最低等級")}${f("need","每隊必要職業（例：祭司:1,弓箭手:2）")}</div>
