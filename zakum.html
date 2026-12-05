@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>炎魔組隊系統 ver.20261126.04</title>
+<title>炎魔組隊系統 ver.20261126.05</title>
 <style>
 :root{--brown-1:#5c4327;--brown-2:#7d5c36;--gold:#f3c969;--cream:#fff8eb;--paper:#f4eee0;--line:#e4dccb;--ink:#3a3226;--green:#16a34a;--red:#e02424;--mut:#8a7d66;--shadow-s:0 1px 3px rgba(60,40,10,.10);--shadow-m:0 4px 12px rgba(60,40,10,.18)}
 *{box-sizing:border-box;font-family:"Microsoft JhengHei","Segoe UI","Noto Sans TC",sans-serif;margin:0;padding:0}
-body{display:flex;min-height:100vh;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5}
+#app{display:flex;width:100%;min-height:100vh;align-items:flex-start}
+body{min-height:100vh;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.5}
 button{transition:transform .08s,filter .15s;border:0;cursor:pointer;color:#fff;font-weight:bold;border-radius:7px;padding:7px 12px;background:linear-gradient(135deg,var(--brown-1),var(--brown-2));box-shadow:0 1px 2px rgba(0,0,0,.22);font-size:13px}
 button:hover{filter:brightness(1.1)}button:active{transform:scale(.97)}
 button.g{background:linear-gradient(#6b86a0,#4f6a85)}button.sm{padding:3px 8px;font-size:12px}
@@ -36,7 +37,7 @@ h3{margin:0 0 8px;font-size:15px;color:var(--brown-1);display:flex;justify-conte
 label{display:block;margin:8px 0;color:var(--mut);font-size:13px}label input,label select{width:100%;margin-top:3px}
 .bench{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px}
 ::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{background:#cbbf9f;border-radius:3px}
-@media(max-width:800px){body{flex-direction:column}#side{width:100%;height:auto;position:sticky;border-right:0;border-bottom:1px solid var(--line);padding:6px}
+@media(max-width:800px){#app{flex-direction:column;align-items:stretch}#side{width:100%;height:auto;position:sticky;border-right:0;border-bottom:1px solid var(--line);padding:6px}
 #side h2{display:none}.navs{display:flex;gap:5px;overflow-x:auto;flex:none}.boss-item{margin:0;flex:1;justify-content:center;white-space:nowrap;padding:8px 6px}.boss-item:hover{transform:none}
 .tools-area{display:none}#main{padding:8px}.header h1{font-size:17px}}
 </style></head><body>
@@ -112,7 +113,7 @@ function render(){
  const inSlot=T.filter(Boolean).length;
  $app(`<div id=side><h2>炎魔組隊</h2><div class=navs>${tabs.map(t=>`<div class="boss-item ${tab==t[0]?"active":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</div>`).join("")}</div>
  <div class=tools-area><button class=g onclick="editing=true;render()">我的資料</button><button class=btn-online>線上 ${on} 人</button></div></div>
- <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span><span class=version-badge>ver.20261126.04</span></h1>
+ <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span><span class=version-badge>ver.20261126.05</span></h1>
  <p>線上 ${on} 人　已編組 ${inSlot}/30${VO?"　投票進行中":""}</p></div>`+
  ({roster:vRoster,team:vTeam,score:vScore,vote:vVote,cfg:vCfg}[tab])()+"</div>");
 }
