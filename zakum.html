@@ -1,20 +1,26 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>炎魔組隊系統 ver.20261126.01</title>
+<title>炎魔組隊系統 ver.20261126.02</title>
 <style>
-:root{--bg:#14161c;--card:#1f232d;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f5a623;--ok:#3ecf8e;--bad:#ef5b5b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Noto Sans TC",sans-serif;padding:10px;max-width:1100px;margin:auto}
-.card{background:var(--card);border-radius:10px;padding:10px;margin:8px 0}
-h3{margin:0 0 6px;font-size:15px}input,select,button{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid #3a4052;background:#10131a;color:var(--tx)}
-button{background:var(--ac);color:#111;border:0;cursor:pointer;font-weight:600}button.g{background:#2d3345;color:var(--tx)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{background:#2d3345;color:var(--tx)}.tabs button.on{background:var(--ac);color:#111}
-.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-.slot{padding:5px 7px;margin:3px 0;border-radius:6px;background:#10131a;border:1px solid transparent;min-height:34px;font-size:13px}
-.slot.sel{border-color:var(--ac)}.slot small{color:var(--mut)}.lead{color:var(--ac)}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0}.on{color:var(--ok)}.off{color:var(--mut)}
-table{width:100%;border-collapse:collapse}td,th{padding:4px;border-bottom:1px solid #2d3345;text-align:left;font-size:13px}
-.hide{display:none}label{display:block;margin:4px 0;color:var(--mut)}label input,label select{width:100%}
+:root{--bg:#0f1115;--card:#1a1e27;--card2:#12151c;--tx:#e8eaf0;--mut:#8b93a7;--ac:#f5a623;--ok:#3ecf8e;--bad:#ef5b5b;--bd:#2a3040}
+*{box-sizing:border-box}body{margin:auto;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Noto Sans TC",sans-serif;padding:0 10px 40px;max-width:1100px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--bd);margin-bottom:8px}
+.hd{display:flex;align-items:center;gap:6px;margin-bottom:8px}.hd b{font-size:17px;flex:1}
+.chip{padding:2px 9px;border-radius:99px;background:var(--card);font-size:12px;color:var(--mut);white-space:nowrap}.chip.ok{color:var(--ok)}.chip.ac{color:var(--ac)}
+.tabs{display:flex;gap:4px}.tabs button{flex:1;padding:8px 2px;background:var(--card);color:var(--mut);font-size:13px}.tabs button.on{background:var(--ac);color:#111}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0;border:1px solid var(--bd)}
+h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+input,select,button{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid #3a4052;background:var(--card2);color:var(--tx)}
+button{background:var(--ac);color:#111;border:0;cursor:pointer;font-weight:600}button.g{background:#2d3345;color:var(--tx)}button.sm{padding:3px 8px;font-size:12px}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.teams .card{margin:0}
+.slot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;margin:4px 0;border-radius:8px;background:var(--card2);border:1px solid transparent;min-height:38px;font-size:14px;cursor:pointer}
+.slot.sel{border-color:var(--ac);background:#2a2415}.slot small{color:var(--mut);white-space:nowrap}.slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lead{color:var(--ac)}.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}.on{color:var(--ok)}.off{color:var(--mut)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#444;margin-right:6px}.dot.on{background:var(--ok)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;border-bottom:1px solid var(--bd);text-align:left;font-size:13px;white-space:nowrap}th{color:var(--mut);font-weight:500}
+label{display:block;margin:8px 0;color:var(--mut);font-size:13px}label input,label select{width:100%;margin-top:3px}
+.bench{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px}
 </style></head><body>
 <div id="app">連線中…</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -41,21 +47,28 @@ const can=()=>isAdmin||isLead;
 firebase.auth().signInAnonymously().then(u=>{uid=u.user.uid;start()}).catch(e=>$app("登入失敗："+e.message));
 function $app(h){document.getElementById("app").innerHTML=h}
 function start(){
- R("players").on("value",s=>{P=s.val()||{};render()});
+ R("players").on("value",s=>{P=s.val()||{};presence();render()});
  R("scores").on("value",s=>{S=s.val()||{};render()});
  R("slots").on("value",s=>{const v=s.val();T=Array(30).fill("");if(v)for(let i=0;i<30;i++)T[i]=v[i]||"";render()});
  R("config").on("value",s=>{C={...C,...(s.val()||{})};render()});
  R("leaders").on("value",s=>{L=s.val()||{};isLead=!!L[uid];render()});
  R("log").limitToLast(15).on("value",s=>{LOG=Object.values(s.val()||{}).reverse();render()});
  R("admins/"+uid).on("value",s=>{isAdmin=s.val()===true;if(isAdmin)R("atk").on("value",x=>{A=x.val()||{};render()});render()});
- R(".info/connected").on("value",s=>{if(s.val()&&P[uid]){R("players/"+uid+"/online").onDisconnect().set(false);R("players/"+uid+"/online").set(true)}});
+ R(".info/connected").on("value",s=>{conn=!!s.val();reg=false;presence()});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){reg=false;presence()}});
+}
+let conn=false,reg=false;
+function presence(){
+ if(!conn||!P[uid]||reg)return;reg=true;
+ const r=R("players/"+uid+"/online");
+ r.onDisconnect().set(false).then(()=>r.set(true));
 }
 function saveProfile(){
  const g=id=>document.getElementById(id).value.trim();
  const p={name:g("f_name"),discord:g("f_dc"),job:g("f_job"),level:+g("f_lv")||0,note:g("f_note"),online:true};
  if(!p.name||!p.job||!p.level)return alert("請填寫角色名、職業、等級");
  R("players/"+uid).update(p);R("atk/"+uid).set(+g("f_atk")||0);
- editing=false;R("players/"+uid+"/online").onDisconnect().set(false);
+ editing=false;reg=false;presence();
 }
 function profileForm(){
  const m=P[uid]||{};
@@ -74,20 +87,20 @@ function render(){
  const tabs=[["roster","名單"],["team","編組"],["score","積分／拾取"]];
  if(isAdmin)tabs.push(["cfg","設定"]);
  const on=Object.values(P).filter(p=>p.online).length;
- $app(`<div class=row><b>炎魔組隊</b><span class=on>在線 ${on}</span><span class=off>${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span>
- <button class=g onclick="editing=true;render()">我的資料</button></div>
- <div class=tabs>${tabs.map(t=>`<button class="${tab==t[0]?"on":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</button>`).join("")}</div>`+
+ $app(`<div class=top><div class=hd><b>炎魔組隊</b><span class="chip ok">● 在線 ${on}</span><span class="chip ac">${isAdmin?"總隊長":isLead?"隊長":"隊員"}</span>
+ <button class="g sm" onclick="editing=true;render()">我的資料</button></div>
+ <div class=tabs>${tabs.map(t=>`<button class="${tab==t[0]?"on":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</button>`).join("")}</div></div>`+
  ({roster:vRoster,team:vTeam,score:vScore,cfg:vCfg}[tab])());
 }
 function vRoster(){
  const rows=Object.entries(P).sort((a,b)=>(b[1].online?1:0)-(a[1].online?1:0)||b[1].level-a[1].level).map(([u,p])=>
- `<tr><td class="${p.online?"on":"off"}">●</td><td>${esc(p.name)}${L[u]?' <span class=lead>★</span>':""}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td>
- ${isAdmin?`<td>${A[u]??"-"}</td><td><button class=g onclick="R('leaders/${u}').set(${L[u]?"null":"true"})">${L[u]?"撤隊長":"設隊長"}</button> <button class=g onclick="noshow('${u}')">缺席</button></td>`:""}</tr>`).join("");
- return `<div class=card><table><tr><th></th><th>角色</th><th>職業</th><th>Lv</th>${isAdmin?"<th>表攻</th><th>管理</th>":""}</tr>${rows}</table></div>`;
+ `<tr><td><span class="dot ${p.online?"on":""}"></span>${esc(p.name)}${L[u]?' <span class=lead>★</span>':""}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td>
+ ${isAdmin?`<td>${A[u]??"-"}</td><td><button class="g sm" onclick="R('leaders/${u}').set(${L[u]?"null":"true"})">${L[u]?"撤隊長":"設隊長"}</button> <button class="g sm" onclick="noshow('${u}')">缺席</button></td>`:""}</tr>`).join("");
+ return `<div class="card sc"><table><tr><th>角色</th><th>職業</th><th>Lv</th>${isAdmin?"<th>表攻</th><th>管理</th>":""}</tr>${rows}</table></div>`;
 }
 function slotHtml(i){
  const u=T[i],p=P[u];
- return `<div class="slot ${sel===i?"sel":""}" onclick="pick(${i})">${p?`${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)} <small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}${p.online?"":" 離線"}</small>`:'<small class=off>（空位）</small>'}</div>`;
+ return `<div class="slot ${sel===i?"sel":""}" onclick="pick(${i})">${p?`<span class=nm><span class="dot ${p.online?"on":""}"></span>${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small>`:'<small class=off>（空位）</small>'}</div>`;
 }
 function vTeam(){
  let h=`<div class=row>${isAdmin?`<button onclick="autoMatch()">自動搓合</button><button class=g onclick="if(confirm('清空編組？')){R('slots').set(Array(30).fill(''))}">清空</button>`:""}<small class=off>${can()?"點一格再點另一格即可互換／放入":"僅隊長可調整"}</small></div><div class=teams>`;
@@ -96,7 +109,7 @@ function vTeam(){
   h+=`<div class=card><h3>第 ${t+1} 隊 ${isAdmin?`<small class=off>表攻合計 ${sum}</small>`:""}</h3>`+[0,1,2,3,4,5].map(k=>slotHtml(t*6+k)).join("")+"</div>";
  }
  const bench=Object.entries(P).filter(([u,p])=>p.online&&!T.includes(u));
- h+=`</div><div class=card><h3>候補（在線未編組）</h3>`+(bench.map(([u,p])=>`<div class="slot ${sel===("b"+u)?"sel":""}" onclick="pick('b${u}')">${esc(p.name)} <small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small></div>`).join("")||"<small class=off>無</small>")+"</div>";
+ h+=`</div><div class=card><h3>候補（在線未編組）</h3><div class=bench>`+(bench.map(([u,p])=>`<div class="slot ${sel===("b"+u)?"sel":""}" onclick="pick('b${u}')"><span class=nm>${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small></div>`).join("")||"<small class=off>無</small>")+"</div></div>";
  return h;
 }
 function pick(i){
@@ -128,7 +141,7 @@ function vScore(){
   <div class=card><h3>拾取分配</h3><div class=row><select id=tier><option value=S>S 級（${C.tS}分）</option><option value=A>A 級（${C.tA}分）</option><option value=B>B 級（${C.tB}分）</option></select></div>
   <small class=off>依積分高到低；同分以較早取得積分者優先。點「拾取」扣除該級分數</small></div>`;
  }
- h+=`<div class=card><h3>積分排行</h3><table>`+rank.map(([u,p,s],i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${s}</td>${isAdmin?`<td><button class=g onclick="loot('${u}')">拾取</button></td>`:""}</tr>`).join("")+`</table></div>`;
+ h+=`<div class="card sc"><h3>積分排行</h3><table>`+rank.map(([u,p,s],i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${s}</td>${isAdmin?`<td><button class="g sm" onclick="loot('${u}')">拾取</button></td>`:""}</tr>`).join("")+`</table></div>`;
  h+=`<div class=card><h3>近期紀錄</h3>${LOG.map(l=>`<div><small class=off>${esc(l)}</small></div>`).join("")||"<small class=off>無</small>"}</div>`;
  return h;
 }
