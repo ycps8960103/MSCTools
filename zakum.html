@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>炎魔組隊系統 ver.20261126.08</title>
+<title>炎魔組隊系統 ver.20261126.09</title>
 <style>
 :root{--brown-1:#5c4327;--brown-2:#7d5c36;--gold:#f3c969;--cream:#fff8eb;--paper:#f4eee0;--line:#e4dccb;--ink:#3a3226;--green:#16a34a;--red:#e02424;--mut:#8a7d66;--shadow-s:0 1px 3px rgba(60,40,10,.10);--shadow-m:0 4px 12px rgba(60,40,10,.18)}
 *{box-sizing:border-box;font-family:"Microsoft JhengHei","Segoe UI","Noto Sans TC",sans-serif;margin:0;padding:0}
@@ -52,6 +52,8 @@ label{display:block;margin:8px 0;color:var(--mut);font-size:13px}label input,lab
 .mask{position:fixed;inset:0;background:rgba(40,28,10,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:10px}
 .dlg{background:var(--cream);border-radius:12px;padding:16px;width:min(95vw,460px);max-height:92vh;overflow-y:auto;box-shadow:var(--shadow-m)}.dlg.wide{width:min(95vw,900px)}
 .edt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.edt input{width:100%;margin-top:4px}
+.glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.glist .card{margin:0}
+.slot b{cursor:pointer;color:var(--red);margin-left:6px}
 </style></head><body>
 <div id="app">連線中…</div>
 <div id="modal"></div>
@@ -69,7 +71,7 @@ const FB={
   messagingSenderId: "8121938071",
   appId: "1:8121938071:web:e641257ccd569547b139d2",
   measurementId: "G-VNN18RPKP8"};
-const WORKER="https://zakumparty.ycps9860103.workers.dev"; // ★ Cloudflare Worker 網址（結尾不要加 /）
+const WORKER="https://你的worker名稱.你的帳號.workers.dev"; // ★ Cloudflare Worker 網址（結尾不要加 /）
 firebase.initializeApp(FB);
 const db=firebase.database(),R=p=>db.ref(p);
 let uid,P={},A={},LG={},M={},H=[],LT=null,T=Array(30).fill(""),RD=null,fk=null;
@@ -79,7 +81,14 @@ const pts=u=>(LG[kOf(u)]&&LG[kOf(u)].pts)||0;
 const METH={points:"積分制",bid:"競標",vote:"多數決",roll:"擲骰"};
 const MDESC={points:"依積分高低優先，拾取時扣除該級分數",bid:"參團者用積分出價，最高者得標並扣除出價",vote:"參團者每人一票，得票最多者獲得，不扣分",roll:"有意願者登記，系統隨機抽出，不扣分"};
 let C={win:20,lose:5,lead:5,noshow:15,tS:50,tA:30,tB:15};
-let dcName="",started=false,isAdmin=false,tab="team",sel=null,asked=false,conn=false,reg=false;
+let RS={},cur=null,first=true;
+const rr=p=>R("raids/"+cur+(p?"/"+p:""));
+const isG=u=>String(u).startsWith("g:");
+const pi=u=>isG(u)?((RD&&RD.guests&&RD.guests[u.slice(2)])?{...RD.guests[u.slice(2)],guest:true,online:true}:null):P[u];
+const where=u=>{for(const rd of Object.values(RS)){if(rd.slots&&Object.values(rd.slots).includes(u))return rd.title||rd.hostName||"?"}return ""};
+const placed=u=>!!where(u);
+function syncRaid(){RD=cur&&RS[cur]||null;T=Array(30).fill("");if(RD&&RD.slots)Object.entries(RD.slots).forEach(([k,v])=>{if(+k<30)T[+k]=v||""});LT=RD&&RD.loot||null}
+let dcName="",started=false,isAdmin=false,tab="lobby",sel=null,asked=false,conn=false,reg=false;
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const isHost=()=>!!RD&&RD.host===uid;
 const can=()=>isAdmin||isHost();
@@ -100,9 +109,10 @@ function start(){
  R("players").on("value",s=>{P=s.val()||{};if((!P[uid]||!P[uid].dk)&&!asked){asked=true;openProfile(true)}presence();render()});
  R("ledger").on("value",s=>{LG=s.val()||{};render()});
  R("members").on("value",s=>{M=s.val()||{};render()});
- R("loot").on("value",s=>{LT=s.val();render()});
- R("slots").on("value",s=>{const v=s.val();T=Array(30).fill("");if(v)for(let i=0;i<30;i++)T[i]=v[i]||"";render()});
- R("raid").on("value",s=>{RD=s.val();render()});
+ R("raids").on("value",s=>{RS=s.val()||{};
+  if(first){first=false;const m=Object.entries(RS).find(([r,rd])=>rd.host===uid||(rd.slots&&Object.values(rd.slots).includes(uid)));if(m){cur=m[0];tab="team"}}
+  if(cur&&!RS[cur]){cur=null;if(tab==="team"||tab==="loot")tab="lobby"}
+  syncRaid();render()});
  R("config").on("value",s=>{C={...C,...(s.val()||{})};render()});
  R("history").limitToLast(400).on("value",s=>{H=Object.values(s.val()||{}).sort((a,b)=>b.t-a.t);render()});
  R("admins/"+uid).on("value",s=>{isAdmin=s.val()===true;if(isAdmin)R("atk").on("value",x=>{A=x.val()||{};render()});render()});
@@ -137,40 +147,53 @@ function saveProfile(){
 function render(){
  if(!uid||!P[uid])return;
  const ae=document.activeElement;if(ae&&ae.tagName==="INPUT"&&document.getElementById("app").contains(ae))return;
- const tabs=[["team","編組"],["roster","名單"],["loot","拾取"],["board","總表"]];if(isAdmin)tabs.push(["cfg","設定"]);
+ const tabs=[["lobby","團列表"],["team","編組"],["roster","名單"],["loot","拾取"],["board","總表"]];if(isAdmin)tabs.push(["cfg","設定"]);
  const on=Object.values(P).filter(p=>p.online).length,n=T.filter(Boolean).length;
- const ttl={team:"炎魔 5 隊編組",roster:"參戰名單",loot:"獎勵拾取",board:"積分總表與歷程",cfg:"管理設定"};
+ const ttl={lobby:"團列表",team:"炎魔 5 隊編組",roster:"參戰名單",loot:"獎勵拾取",board:"積分總表與歷程",cfg:"管理設定"};
  $app(`<div id=side><h2>炎魔組隊</h2><div class=navs>${tabs.map(t=>`<div class="boss-item ${tab==t[0]?"active":""}" onclick="tab='${t[0]}';sel=null;render()">${t[1]}</div>`).join("")}</div>
  <div class=tools-area><button class=g onclick="openProfile()">我的資料</button><button class=btn-online>線上 ${on} 人</button></div></div>
- <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isHost()?"開團者":"隊員"}</span><span class=version-badge>ver.20261126.08</span></h1>
- <p>${RD?"開團者："+esc(RD.hostName)+"　":"尚未開團　"}線上 ${on} 人　已編組 ${n}/30</p></div>`+
- ({team:vTeam,roster:vRoster,loot:vLoot,board:vBoard,cfg:vCfg}[tab])()+"</div>");
+ <div id=main><div class=header><h1>${ttl[tab]} <span class=room-badge>${isAdmin?"總隊長":isHost()?"開團者":"隊員"}</span><span class=version-badge>ver.20261126.09</span></h1>
+ <p>${RD?esc(RD.title||"")+"　開團者："+esc(RD.hostName)+"　":"尚未選擇團　"}線上 ${on} 人　已編組 ${n}/30</p></div>`+
+ ({lobby:vLobby,team:vTeam,roster:vRoster,loot:vLoot,board:vBoard,cfg:vCfg}[tab])()+"</div>");
 }
 function vRoster(){
  const rows=Object.entries(P).sort((a,b)=>(b[1].online?1:0)-(a[1].online?1:0)||b[1].level-a[1].level).map(([u,p])=>
- `<tr><td><span class="dot ${p.online?"on":""}"></span>${RD&&RD.host===u?"🚩 ":""}${esc(p.name)}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td><td>${pts(u)}</td><td class=off>${esc(p.note)}</td>
+ `<tr><td><span class="dot ${p.online?"on":""}"></span>${Object.values(RS).some(r=>r.host===u)?"🚩 ":""}${esc(p.name)}<br><small class=off>${esc(p.discord)}</small></td><td>${esc(p.job)}</td><td>${p.level}</td><td>${pts(u)}</td><td class=off>${esc(where(u))}</td><td class=off>${esc(p.note)}</td>
  ${isAdmin?`<td>${A[u]??"-"}</td>`:""}${can()?`<td><button class="g sm" onclick="noshow('${u}')">缺席</button></td>`:""}</tr>`).join("");
- return `<div class="card sc"><table><tr><th>角色</th><th>職業</th><th>Lv</th><th>積分</th><th>備註</th>${isAdmin?"<th>表攻</th>":""}${can()?"<th></th>":""}</tr>${rows}</table></div>`;
+ return `<div class="card sc"><table><tr><th>角色</th><th>職業</th><th>Lv</th><th>積分</th><th>所在團</th><th>備註</th>${isAdmin?"<th>表攻</th>":""}${can()?"<th></th>":""}</tr>${rows}</table></div>`;
 }
 function slotHtml(i){
- const u=T[i],p=P[u],r=rq(i);
- const inner=p?`<div class=nm><span class="dot ${p.online?"on":""}"></span>${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)}</div><small>${esc(p.job)} Lv${p.level}　積分 ${pts(u)}${isAdmin?"　⚔"+(A[u]??"?"):""}</small><small class=off>DC：${esc(p.discord)}</small>${p.note?`<small class=off>${esc(p.note)}</small>`:""}`
+ const u=T[i],p=u?pi(u):null,r=rq(i);
+ const inner=p?`<div class=nm><span class="dot ${p.online?"on":""}"></span>${i%6==0?'<span class=lead>★</span> ':""}${esc(p.name)}${p.guest?' <span class=chip>路人</span>':""}</div><small>${esc(p.job)} Lv${p.level}${p.guest?"":"　積分 "+pts(u)}${isAdmin&&!p.guest?"　⚔"+(A[u]??"?"):""}</small>${p.guest?`<small class=off>不計積分／拾取</small>`:`<small class=off>DC：${esc(p.discord)}</small>`}${p.note?`<small class=off>${esc(p.note)}</small>`:""}`
   :`<div class="nm off">空位</div><small>${r?"限 "+esc(r):"不限職業"}</small>`;
  return `<div class="slot ${sel===i?"sel":""} ${u===uid?"mine":""} ${!u&&r?"req":""}" onclick="slotClick(${i})">${inner}</div>`;
 }
+function vLobby(){
+ const list=Object.entries(RS).sort((a,b)=>(b[1].created||0)-(a[1].created||0));
+ let h=`<div class=row><button onclick="openRaid()">🚩 我要開團</button><small class=off>可同時進行多團，每人同時只能加入一團</small></div><div class=glist>`;
+ h+=list.map(([r,rd])=>{const n=Object.values(rd.slots||{}).filter(Boolean).length;
+  return `<div class="card ${r===cur?"mine":""}"><h3>${esc(rd.title||"未命名")} <span class="chip ${rd.result?"":"ok"}">${rd.result?"已結算："+(rd.result==="win"?"全勝":"全敗"):"進行中"}</span></h3>
+  <small class=off>開團者：${esc(rd.hostName)}　獎勵：${METH[rd.method||"points"]}　人數 ${n}/30</small><div class=row><button onclick="enter('${r}')">進入</button></div></div>`}).join("")||"<small class=off>目前沒有任何團，按上方按鈕開第一團</small>";
+ return h+"</div>";
+}
+function enter(r){cur=r;tab="team";sel=null;syncRaid();render()}
 function vTeam(){
- let h=`<div class=row>`;
- if(!RD)h+=`<button onclick="openRaid()">🚩 我要開團</button><small class=off>尚未開團，第一位按下的人成為開團者，其他人上線後自由加入</small>`;
- else{h+=`<span class="chip ok">開團中</span><span class=chip>獎勵：${METH[RD.method||"points"]}</span>`;
-  if(can())h+=`<button class=g onclick="reqEditor()">各隊需求設定</button><button onclick="autoFill()">自動補位</button><button class=g onclick="clearSlots()">清空編組</button><button class=g onclick="closeRaid()">結束開團</button><small class=off>點兩格可互換／放入候補</small>`;
-  else h+=`<small class=off>點符合條件的空位加入，點自己的位置可退出</small>`}
+ if(!RD)return `<div class=card><small class=off>請先到「團列表」選擇一團，或自己開團</small></div>`;
+ let h=`<div class=row><span class="chip ${RD.result?"":"ok"}">${RD.result?"已結算："+(RD.result==="win"?"全勝":"全敗"):"開團中"}</span><span class=chip>獎勵：${METH[RD.method||"points"]}</span>`;
+ if(can()){
+  h+=`<button class=g onclick="reqEditor()">各隊需求</button><button class=g onclick="guestForm()">新增路人</button><button onclick="autoFill()">自動補位</button><button class=g onclick="clearSlots()">清空</button>`;
+  if(!RD.result)h+=`<button onclick="result(1)">全勝結算</button><button class=g onclick="result(0)">全敗結算</button>`;
+  h+=`<button class=g onclick="closeRaid()">結束此團</button>`;
+  if(typeof sel==="number"&&T[sel])h+=`<button class=g onclick="unslot()">移出所選位置</button>`;
+  h+=`<small class=off>點兩格可互換／放入候補</small>`;
+ }else h+=`<small class=off>點符合條件的空位加入，點自己的位置可退出</small>`;
  h+=`</div><div class=teams>`;
  for(let t=0;t<5;t++){
   const lv=lvReq(t),sum=T.slice(t*6,t*6+6).reduce((a,u)=>a+(A[u]||0),0);
   h+=`<div class="card tcard"><h3>第 ${t+1} 隊 <small>${lv?"Lv≥"+lv:""}${isAdmin?" ⚔"+sum:""}</small></h3>`+[0,1,2,3,4,5].map(k=>slotHtml(t*6+k)).join("")+"</div>";
  }
- const bench=Object.entries(P).filter(([u,p])=>p.online&&!T.includes(u));
- h+=`</div><div class="card"><h3>候補（在線未編組）</h3><div class=bench>`+(bench.map(([u,p])=>`<div class="slot ${sel==="b"+u?"sel":""}" onclick="can()&&pick('b${u}')"><span class=nm>${esc(p.name)}</span><small>${esc(p.job)} Lv${p.level}${isAdmin?" ⚔"+(A[u]??"?"):""}</small></div>`).join("")||"<small class=off>無</small>")+"</div></div>";
+ const bench=[...Object.entries(P).filter(([u,p])=>p.online&&!placed(u)),...Object.entries(RD.guests||{}).filter(([g])=>!T.includes("g:"+g)).map(([g,p])=>["g:"+g,{...p,guest:true}])];
+ h+=`</div><div class="card"><h3>候補（在線未編組＋路人）</h3><div class=bench>`+(bench.map(([k,p])=>`<div class="slot ${sel==="b"+k?"sel":""}" onclick="can()&&pick('b${k}')"><span class=nm>${esc(p.name)}${p.guest?' <span class=chip>路人</span>':""}</span><small>${esc(p.job)} Lv${p.level}${isAdmin&&!p.guest?" ⚔"+(A[k]??"?"):""}</small>${p.guest&&can()?`<b onclick="event.stopPropagation();delGuest('${k.slice(2)}')">×</b>`:""}</div>`).join("")||"<small class=off>無</small>")+"</div></div>";
  return h;
 }
 function slotClick(i){can()?pick(i):join(i)}
@@ -178,11 +201,12 @@ function reason(i,p){const t=Math.floor(i/6),r=rq(i),lv=lvReq(t);
  if(r&&p.job!==r)return `此位置限「${r}」`;
  if(p.level<lv)return `第${t+1}隊需 Lv${lv} 以上`;return ""}
 function join(i){
- if(!RD)return alert("尚未開團");
- if(T[i]){if(T[i]===uid)R("slots/"+i).set(null);return}
+ if(!RD)return alert("請先選擇團");
+ if(RD.result)return alert("本團已結算");
+ if(T[i]){if(T[i]===uid)rr("slots/"+i).set(null);return}
  const why=reason(i,P[uid]);if(why)return alert("無法加入："+why);
- const old=T.indexOf(uid);
- R("slots/"+i).transaction(v=>v?undefined:uid,(e,ok)=>{if(e)alert("加入失敗："+e.message);else if(!ok)alert("此位置已被佔用");else if(old>=0&&old!==i)R("slots/"+old).set(null)});
+ const olds=[];Object.entries(RS).forEach(([r,rd])=>Object.entries(rd.slots||{}).forEach(([k,v])=>{if(v===uid&&!(r===cur&&+k===i))olds.push(`raids/${r}/slots/${k}`)}));
+ rr("slots/"+i).transaction(v=>v?undefined:uid,(e,ok)=>{if(e)alert("加入失敗："+e.message);else if(!ok)alert("此位置已被佔用");else olds.forEach(p=>R(p).set(null))});
 }
 function pick(i){
  if(!can())return;
@@ -194,17 +218,31 @@ function pick(i){
  else{sel=i;return render()}
  sel=null;saveSlots();
 }
-const saveSlots=()=>R("slots").set(T.map(x=>x||null));
+const saveSlots=()=>rr("slots").set(T.map(x=>x||null));
+function unslot(){if(typeof sel!=="number")return;T[sel]="";sel=null;saveSlots()}
+function guestForm(){
+ modal(`<h3>新增路人（協助打團，不計積分／拾取）</h3><label>名稱<input id=g_n></label><label>職業<input id=g_j></label><label>等級<input id=g_l type=number></label><label>備註<input id=g_t></label>
+ <div class=row><button onclick="saveGuest()">新增</button><button class=g onclick="modal()">取消</button></div>`);
+}
+function saveGuest(){
+ const g=id=>document.getElementById(id).value.trim();
+ if(!g("g_n")||!g("g_j"))return alert("請填名稱與職業");
+ rr("guests/"+Date.now().toString(36)).set({name:g("g_n"),job:g("g_j"),level:+g("g_l")||0,note:g("g_t")});modal();
+}
+function delGuest(g){if(!confirm("刪除此路人？"))return;const i=T.indexOf("g:"+g);if(i>=0){T[i]="";saveSlots()}rr("guests/"+g).remove()}
 function openRaid(){
- modal(`<h3>開團：先選擇獎勵取得方式</h3>${Object.keys(METH).map((k,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink)"><input type=radio name=mt value=${k} ${i?"":"checked"} style="width:auto;margin-top:4px"><span><b>${METH[k]}</b><br><small class=off>${MDESC[k]}</small></span></label>`).join("")}
+ if(Object.values(RS).some(r=>r.host===uid))return alert("你已經有一團進行中");
+ modal(`<h3>開團</h3><label>團名（例：週六晚 8 點）<input id=rt value="${esc(P[uid].name)} 的團"></label><div style="margin:6px 0;color:var(--mut);font-size:13px">先選擇獎勵取得方式：</div>${Object.keys(METH).map((k,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;color:var(--ink)"><input type=radio name=mt value=${k} ${i?"":"checked"} style="width:auto;margin-top:4px"><span><b>${METH[k]}</b><br><small class=off>${MDESC[k]}</small></span></label>`).join("")}
  <div class=row><button onclick="doOpen()">確定開團</button><button class=g onclick="modal()">取消</button></div>`);
 }
 function doOpen(){
- const m=document.querySelector("input[name=mt]:checked").value;modal();
- R("raid").transaction(v=>v||{host:uid,hostName:P[uid].name,open:true,method:m,req:Array(30).fill(""),lv:Array(5).fill(0)},(e,ok)=>{if(e)alert("開團失敗："+e.message);else if(!ok)alert("已經有人開團了")});
+ const m=document.querySelector("input[name=mt]:checked").value,title=document.getElementById("rt").value.trim()||P[uid].name+" 的團";modal();
+ const id=R("raids").push().key;
+ R("hosts/"+uid).set(true).then(()=>R("raids/"+id).set({host:uid,hostName:P[uid].name,title,open:true,method:m,created:Date.now(),req:Array(30).fill(""),lv:Array(5).fill(0)}))
+ .then(()=>{cur=id;tab="team";sel=null;syncRaid();render()}).catch(e=>alert("開團失敗："+e.message));
 }
-function closeRaid(){if(confirm("結束開團？編組會一併清空"))R("slots").remove().then(()=>R("raid").remove())}
-function clearSlots(){if(confirm("清空編組？"))R("slots").remove()}
+function closeRaid(){if(!confirm("結束並刪除這一團？編組會一併清空"))return;const r=cur,h=RD.host;cur=null;tab="lobby";R("raids/"+r).remove().then(()=>{if(h===uid)R("hosts/"+uid).remove()})}
+function clearSlots(){if(confirm("清空編組？"))rr("slots").remove()}
 function reqEditor(){
  const jobs=[...new Set(Object.values(P).map(p=>p.job).filter(Boolean))];
  let h=`<h3>各隊需求設定</h3><datalist id=jl>${jobs.map(j=>`<option value="${esc(j)}">`).join("")}</datalist><small class=off>每格填職業（空白＝不限）、各隊最低等級（0＝不限）。不符合的人無法自行加入。</small><div class=edt>`;
@@ -218,11 +256,11 @@ function saveReq(){
  const req=[],lv=[];
  for(let i=0;i<30;i++)req.push(document.getElementById("rq"+i).value.trim());
  for(let t=0;t<5;t++)lv.push(+document.getElementById("lv"+t).value||0);
- R("raid").update({req,lv});modal();
+ rr().update({req,lv});modal();
 }
 function autoFill(){
- const w=u=>isAdmin?(A[u]||0):P[u].level,out=T.slice();
- const pool=Object.entries(P).filter(([u,p])=>p.online&&!T.includes(u)).map(x=>x[0]).sort((a,b)=>w(b)-w(a));
+ const w=u=>isG(u)?0:isAdmin?(A[u]||0):(P[u]?P[u].level:0),out=T.slice();
+ const pool=Object.entries(P).filter(([u,p])=>p.online&&!placed(u)).map(x=>x[0]).sort((a,b)=>w(b)-w(a));
  const sum=t=>out.slice(t*6,t*6+6).reduce((a,u)=>a+(u?w(u):0),0);
  for(let k=0;k<6;k++)for(let x=0;x<5;x++){const t=k%2?4-x:x,i=t*6+k;
   if(out[i]||!rq(i))continue;const j=pool.findIndex(u=>!reason(i,P[u]));if(j>=0)out[i]=pool.splice(j,1)[0]}
@@ -233,26 +271,28 @@ function add(k,name,n,why,stats){
  R("ledger/"+k).transaction(v=>{v=v||{};v.pts=Math.max(0,(v.pts||0)+n);(stats||[]).forEach(x=>v[x]=(v[x]||0)+1);v.last=Date.now();return v});
  R("history").push({t:Date.now(),k,n:name,d:n,why});
 }
-function result(t,w){
- const m=T.slice(t*6,t*6+6);if(!m.some(Boolean))return alert("此隊沒有成員");
- if(!confirm(`第${t+1}隊 ${w?"勝利":"失敗"}，為隊員加分？`))return;
- m.forEach((u,i)=>{if(u)add(kOf(u),P[u].name,(w?+C.win:+C.lose)+(i==0?+C.lead:0),`第${t+1}隊${w?"勝":"敗"}`,["runs",w?"wins":"losses"])});
+function result(w){
+ if(RD.result)return;
+ const m=T.map((u,i)=>[u,i]).filter(([u])=>u&&!isG(u)&&P[u]);
+ if(!m.length)return alert("沒有可結算的成員");
+ if(!confirm(`全團${w?"全勝":"全敗"}，為 ${m.length} 位成員結算？（路人不計）`))return;
+ m.forEach(([u,i])=>add(kOf(u),P[u].name,(w?+C.win:+C.lose)+(i%6==0?+C.lead:0),`${RD.title||"開團"} 全${w?"勝":"敗"}`,["runs",w?"wins":"losses"]));
+ rr("result").set(w?"win":"lose");
 }
 function noshow(u){if(confirm("記錄缺席並扣分？"))add(kOf(u),P[u].name,-(+C.noshow),"缺席",["ns"])}
 function vLoot(){
- if(!RD)return `<div class=card><small class=off>尚未開團，請先到「編組」頁開團</small></div>`;
- const m=RD.method||"points",parts=T.filter(Boolean),inP=parts.includes(uid);
- let h=`<div class=card><h3>獎勵方式：${METH[m]}</h3><small class=off>${MDESC[m]}。僅已編入隊伍的人可參與。</small></div>`;
- let resHtml=can()?`<div class=card><h3>結算（登錄戰果）</h3><div class=row>`+[0,1,2,3,4].map(t=>`第${t+1}隊 <button onclick="result(${t},1)">勝</button><button class=g onclick="result(${t},0)">敗</button>`).join(" ")+`</div><small class=off>勝 +${C.win}、敗 +${C.lose}、隊長 +${C.lead}</small></div>`:"";
+ if(!RD)return `<div class=card><small class=off>請先到「團列表」選擇一團</small></div>`;
+ const m=RD.method||"points",parts=T.filter(u=>u&&!isG(u)&&P[u]),inP=parts.includes(uid);
+ let h=`<div class=card><h3>獎勵方式：${METH[m]}</h3><small class=off>${MDESC[m]}。僅已編入隊伍的成員可參與（路人不參與）。</small></div>`;
  if(m==="points"){
   const rank=parts.slice().sort((a,b)=>pts(b)-pts(a));
   h+=(can()?`<div class=card><div class=row><input id=li placeholder="裝備名稱"><select id=tier><option value=S>S 級（${C.tS}分）</option><option value=A>A 級（${C.tA}分）</option><option value=B>B 級（${C.tB}分）</option></select></div></div>`:"")+
   `<div class="card sc"><h3>參團者積分排序</h3><table>`+rank.map((u,i)=>`<tr><td>${i+1}</td><td>${esc(P[u].name)}</td><td>${esc(P[u].job)}</td><td>${pts(u)}</td>${can()?`<td><button class="g sm" onclick="lootPts('${u}')">拾取</button></td>`:""}</tr>`).join("")+`</table></div>`;
-  return h+resHtml;
+  return h;
  }
  if(!LT){
   h+=can()?`<div class=card><h3>開始新的一輪</h3><div class=row><input id=li placeholder="裝備名稱"><button onclick="startLoot()">開始</button></div></div>`:`<div class=card><small class=off>等待開團者開始拾取</small></div>`;
-  return h+resHtml;
+  return h;
  }
  const nm=u=>P[u]?esc(P[u].name):"?";
  h+=`<div class=card><h3>目前拾取：${esc(LT.item)}</h3>`;
@@ -262,27 +302,27 @@ function vLoot(){
   `<table>${b.map(([u,v],i)=>`<tr><td>${i+1}</td><td>${nm(u)}</td><td>${v}</td></tr>`).join("")||"<tr><td class=off>尚無出價</td></tr>"}</table>`;
  }else if(m==="vote"){
   const c={};Object.values(LT.votes||{}).forEach(x=>c[x]=(c[x]||0)+1);const mine=(LT.votes||{})[uid];
-  h+=`<table>${parts.map(u=>`<tr><td>${nm(u)}</td><td>${c[u]||0} 票</td><td>${inP?`<button class="${mine===u?"":"g"} sm" onclick="R('loot/votes/${uid}').set('${u}')">${mine===u?"✔ 已投":"投他"}</button>`:""}</td></tr>`).join("")}</table>`;
+  h+=`<table>${parts.map(u=>`<tr><td>${nm(u)}</td><td>${c[u]||0} 票</td><td>${inP?`<button class="${mine===u?"":"g"} sm" onclick="rr('loot/votes/${uid}').set('${u}')">${mine===u?"✔ 已投":"投他"}</button>`:""}</td></tr>`).join("")}</table>`;
  }else{
   const j=Object.keys(LT.join||{}).filter(u=>parts.includes(u));
-  h+=(inP?`<div class=row><button onclick="R('loot/join/${uid}').set(${(LT.join||{})[uid]?"null":"true"})">${(LT.join||{})[uid]?"取消登記":"我要參加"}</button></div>`:"")+`<small class=off>已登記 ${j.length} 人：${j.map(nm).join("、")||"無"}</small>`;
+  h+=(inP?`<div class=row><button onclick="rr('loot/join/${uid}').set(${(LT.join||{})[uid]?"null":"true"})">${(LT.join||{})[uid]?"取消登記":"我要參加"}</button></div>`:"")+`<small class=off>已登記 ${j.length} 人：${j.map(nm).join("、")||"無"}</small>`;
  }
- h+=(can()?`<div class=row><button onclick="endLoot()">結算</button><button class=g onclick="R('loot').remove()">取消本輪</button></div>`:"")+`</div>`;
- return h+resHtml;
+ h+=(can()?`<div class=row><button onclick="endLoot()">結算</button><button class=g onclick="rr('loot').remove()">取消本輪</button></div>`:"")+`</div>`;
+ return h;
 }
 function lootPts(u){
  const t=document.getElementById("tier").value,c=+C["t"+t],item=document.getElementById("li").value.trim()||"裝備";
  if(confirm(`${P[u].name} 拾取「${item}」${t} 級（-${c}）？`))add(kOf(u),P[u].name,-c,`拾取「${item}」${t}級`);
 }
-function startLoot(){const it=document.getElementById("li").value.trim();if(!it)return alert("請輸入裝備名稱");R("loot").set({item:it,status:"open",t:Date.now()})}
-function bid(){const v=+document.getElementById("bidv").value;if(!(v>0))return alert("請輸入出價");if(v>pts(uid))return alert("超過你的積分");R("loot/bids/"+uid).set(v)}
+function startLoot(){const it=document.getElementById("li").value.trim();if(!it)return alert("請輸入裝備名稱");rr("loot").set({item:it,status:"open",t:Date.now()})}
+function bid(){const v=+document.getElementById("bidv").value;if(!(v>0))return alert("請輸入出價");if(v>pts(uid))return alert("超過你的積分");rr("loot/bids/"+uid).set(v)}
 function endLoot(){
- const L=LT,m=RD.method,parts=T.filter(Boolean);let win,note,cost=0;
+ const L=LT,m=RD.method,parts=T.filter(u=>u&&!isG(u)&&P[u]);let win,note,cost=0;
  if(m==="bid"){const b=Object.entries(L.bids||{}).filter(([u])=>parts.includes(u)).sort((a,c)=>c[1]-a[1]);if(!b.length)return alert("沒有人出價");win=b[0][0];cost=Math.min(b[0][1],pts(win));note=`競標 ${b[0][1]}`}
  else if(m==="vote"){const c={};Object.values(L.votes||{}).forEach(x=>{if(parts.includes(x))c[x]=(c[x]||0)+1});const r=Object.entries(c).sort((a,b)=>b[1]-a[1]);if(!r.length)return alert("還沒有票");win=r[0][0];note=`多數決 ${r[0][1]} 票`}
  else{const j=Object.keys(L.join||{}).filter(u=>parts.includes(u));if(!j.length)return alert("沒有人登記");win=j[Math.floor(Math.random()*j.length)];note=`擲骰（${j.length} 人登記）`}
  if(!confirm(`${P[win].name} 獲得「${L.item}」（${note}）？`))return;
- add(kOf(win),P[win].name,-cost,`拾取「${L.item}」${note}`);R("loot").remove();
+ add(kOf(win),P[win].name,-cost,`拾取「${L.item}」${note}`);rr("loot").remove();
 }
 function rowsAll(){
  return [...new Set([...Object.keys(M),...Object.keys(LG)])].map(k=>({k,name:(M[k]||{}).name||k,discord:(M[k]||{}).discord||k,job:(M[k]||{}).job||"",level:(M[k]||{}).level||"",...(LG[k]||{})})).sort((a,b)=>(b.pts||0)-(a.pts||0));
